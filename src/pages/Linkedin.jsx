@@ -21,6 +21,7 @@ function Linkedin() {
   });
 
   const [chartData, setChartData] = useState([]);
+  const [leadData, setLeadData] = useState([]);
 
   useEffect(() => {
     getLinkedinData();
@@ -36,6 +37,8 @@ function Linkedin() {
       console.log(error);
       return;
     }
+
+    setLeadData(data);
 
     const connections =
       data.filter(
@@ -95,7 +98,7 @@ function Linkedin() {
         Monitor and optimize your LinkedIn outreach performance.
       </p>
 
-      {/* TOP CARDS */}
+      {/* STATS */}
 
       <div className="stats-grid">
 
@@ -121,33 +124,46 @@ function Linkedin() {
 
       </div>
 
-      {/* INSIGHTS */}
+      {/* TABLE + SUMMARY */}
 
       <div className="dashboard-section">
 
+        {/* TABLE */}
+
         <div className="insight-card">
 
-          <h2>🔥 Outreach Insights</h2>
+          <h2>👥 Prospect Status</h2>
 
-          <ul>
+          <table>
 
-            <li>
-              {stats.connections} connection requests sent.
-            </li>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Connected</th>
+              </tr>
+            </thead>
 
-            <li>
-              {stats.messages} direct messages sent.
-            </li>
+            <tbody>
 
-            <li>
-              {stats.comments} meaningful comments posted.
-            </li>
+              {leadData.map((lead, index) => (
 
-            <li>
-              {stats.likes} LinkedIn posts liked.
-            </li>
+                <tr key={index}>
 
-          </ul>
+                  <td>{lead.provider_id}</td>
+
+                  <td>
+                    {lead.connection_sent === "Yes"
+                      ? "✅ Yes"
+                      : "❌ No"}
+                  </td>
+
+                </tr>
+
+              ))}
+
+            </tbody>
+
+          </table>
 
         </div>
 
@@ -160,7 +176,7 @@ function Linkedin() {
           <div className="progress-box">
 
             <span>
-              Connections Sent ({stats.connections})
+              Connections ({stats.connections})
             </span>
 
             <div className="progress">
@@ -182,7 +198,7 @@ function Linkedin() {
           <div className="progress-box">
 
             <span>
-              Messages Sent ({stats.messages})
+              Messages ({stats.messages})
             </span>
 
             <div className="progress">
@@ -204,7 +220,7 @@ function Linkedin() {
           <div className="progress-box">
 
             <span>
-              Comments Added ({stats.comments})
+              Comments ({stats.comments})
             </span>
 
             <div className="progress">
@@ -227,7 +243,7 @@ function Linkedin() {
 
       </div>
 
-      {/* PREMIUM GRAPH */}
+      {/* GRAPH */}
 
       <div className="chart-box">
 
@@ -276,28 +292,19 @@ function Linkedin() {
             <XAxis
               dataKey="name"
               stroke="#94A3B8"
-              tick={{
-                fill: "#CBD5E1"
-              }}
             />
 
             <YAxis
               stroke="#94A3B8"
-              tick={{
-                fill: "#CBD5E1"
-              }}
             />
 
             <Tooltip
               contentStyle={{
                 background:
                   "rgba(15,23,42,.95)",
-
                 border:
                   "1px solid rgba(255,255,255,.1)",
-
                 borderRadius: "16px",
-
                 color: "#fff"
               }}
             />
