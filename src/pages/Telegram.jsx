@@ -12,6 +12,7 @@ import {
 } from "recharts";
 
 function Telegram() {
+
   const [stats, setStats] = useState({
     meetings: 0,
     posts: 0,
@@ -21,12 +22,22 @@ function Telegram() {
 
   const [chartData, setChartData] = useState([]);
   const [postImages, setPostImages] = useState([]);
+  const [selectedPost, setSelectedPost] = useState(null);
 
   useEffect(() => {
+
     fetchTelegramData();
+
+    const interval = setInterval(() => {
+      fetchTelegramData();
+    }, 10000);
+
+    return () => clearInterval(interval);
+
   }, []);
 
   async function fetchTelegramData() {
+
     // FETCH CLIENT DATA
 
     const { data, error } = await supabase
@@ -37,6 +48,8 @@ function Telegram() {
       console.log(error);
       return;
     }
+
+    // STATS
 
     const meetings = data.filter(
       item => item.meeting_date !== null
@@ -49,8 +62,7 @@ function Telegram() {
 
     const approvals = data.filter(
       item =>
-        item.approval_status?.toLowerCase() ===
-        "approved"
+        item.approval_status?.toLowerCase() === "yes"
     ).length;
 
     const published = data.filter(
@@ -72,26 +84,55 @@ function Telegram() {
       { name: "Published", value: published }
     ]);
 
-    // FETCH STORAGE IMAGES
+    // FETCH IMAGES FROM STORAGE
 
-    const { data: files, error: fileError } =
+    const { data: files, error: storageError } =
       await supabase.storage
         .from("linkedin_post")
-        .list();
+        .list("", {
+          limit: 100,
+          sortBy: {
+            column: "name",
+            order: "desc"
+          }
+        });
 
-    if (fileError) {
-      console.log(fileError);
+    if (storageError) {
+      console.log(storageError);
+      return;
+    }
+
+    if (!files || files.length === 0) {
+      setPostImages([]);
       return;
     }
 
     const imageUrls = files.map(file => {
-      const { data } = supabase.storage
+
+      const {
+        data: { publicUrl }
+      } = supabase.storage
         .from("linkedin_post")
         .getPublicUrl(file.name);
 
+      // MATCH IMAGE WITH TABLE ROW USING EMAIL
+
+      const matchedPost = data.find(
+        row =>
+          row.email &&
+          file.name.includes(row.email)
+      );
+
       return {
         name: file.name,
-        url: data.publicUrl
+        url: publicUrl,
+        postText:
+          matchedPost?.post_text ||
+          "No post text available",
+
+        clientName:
+          matchedPost?.client_name ||
+          "Unknown Client"
       };
     });
 
@@ -99,6 +140,7 @@ function Telegram() {
   }
 
   return (
+
     <div className="main">
 
       <h1 className="page-title">
@@ -135,96 +177,15 @@ function Telegram() {
 
       </div>
 
-      {/* INSIGHTS */}
-
-      <div className="dashboard-section">
-
-        <div className="insight-card">
-
-          <h2>📩 Workflow Insights</h2>
-
-          <ul>
-            <li>{stats.meetings} meetings scheduled.</li>
-            <li>{stats.posts} posts generated.</li>
-            <li>{stats.approvals} posts approved.</li>
-            <li>{stats.published} posts published.</li>
-          </ul>
-
-        </div>
-
-        <div className="activity-card">
-
-          <h2>📊 Performance Summary</h2>
-
-          <div className="progress-box">
-            <span>
-              Posts Generated ({stats.posts})
-            </span>
-
-            <div className="progress">
-              <div
-                className="progress-fill"
-                style={{
-                  width: `${Math.min(
-                    stats.posts * 20,
-                    100
-                  )}%`
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="progress-box">
-            <span>
-              Approved Posts ({stats.approvals})
-            </span>
-
-            <div className="progress">
-              <div
-                className="progress-fill purple"
-                style={{
-                  width: `${Math.min(
-                    stats.approvals * 20,
-                    100
-                  )}%`
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="progress-box">
-            <span>
-              Published Posts ({stats.published})
-            </span>
-
-            <div className="progress">
-              <div
-                className="progress-fill"
-                style={{
-                  width: `${Math.min(
-                    stats.published * 20,
-                    100
-                  )}%`
-                }}
-              />
-            </div>
-          </div>
-
-        </div>
-
-      </div>
-
-      {/* GRAPH */}
+      {/* CHART */}
 
       <div className="chart-box">
 
-        <h2 style={{ marginBottom: "25px" }}>
-          🚀 Workflow Performance
-        </h2>
+        <h2>🚀 Workflow Performance</h2>
 
         <ResponsiveContainer
           width="100%"
-          height={420}
+          height={400}
         >
 
           <AreaChart data={chartData}>
@@ -253,15 +214,11 @@ function Telegram() {
 
             <CartesianGrid
               strokeDasharray="5 5"
-              stroke="rgba(255,255,255,.08)"
             />
 
-            <XAxis
-              dataKey="name"
-              stroke="#94A3B8"
-            />
+            <XAxis dataKey="name" />
 
-            <YAxis stroke="#94A3B8" />
+            <YAxis />
 
             <Tooltip />
 
@@ -279,16 +236,18 @@ function Telegram() {
 
       </div>
 
-      {/* GENERATED POSTS */}
+      {/* IMAGES */}
 
       <div className="table-container">
 
-        <h2 style={{ marginBottom: "25px" }}>
+        <h2>
           🖼️ Generated LinkedIn Posts
         </h2>
 
         {postImages.length === 0 ? (
+
           <p>No images found.</p>
+
         ) : (
 
           <div className="post-grid">
@@ -296,8 +255,11 @@ function Telegram() {
             {postImages.map((post, index) => (
 
               <div
-                className="post-card"
                 key={index}
+                className="post-card"
+                onClick={() =>
+                  setSelectedPost(post)
+                }
               >
 
                 <img
@@ -305,7 +267,7 @@ function Telegram() {
                   alt={post.name}
                 />
 
-                <p>{post.name}</p>
+                <p>{post.clientName}</p>
 
               </div>
 
@@ -316,6 +278,55 @@ function Telegram() {
         )}
 
       </div>
+
+      {/* MODAL */}
+
+      {selectedPost && (
+
+        <div
+          className="modal-overlay"
+          onClick={() =>
+            setSelectedPost(null)
+          }
+        >
+
+          <div
+            className="modal-content"
+            onClick={(e) =>
+              e.stopPropagation()
+            }
+          >
+
+            <button
+              className="close-btn"
+              onClick={() =>
+                setSelectedPost(null)
+              }
+            >
+              ✕
+            </button>
+
+            <img
+              src={selectedPost.url}
+              alt={selectedPost.name}
+              className="modal-image"
+            />
+
+            <h2>
+              {selectedPost.clientName}
+            </h2>
+
+            <div className="post-text-box">
+
+              {selectedPost.postText}
+
+            </div>
+
+          </div>
+
+        </div>
+
+      )}
 
     </div>
   );
