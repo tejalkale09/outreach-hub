@@ -58,7 +58,7 @@ function Dashboard() {
         clientsData?.filter(
           item =>
             item.approval_status?.toLowerCase() ===
-            "approved"
+            "yes"
         ).length || 0,
     });
   }
